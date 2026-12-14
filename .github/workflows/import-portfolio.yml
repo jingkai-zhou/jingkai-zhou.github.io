@@ -1,0 +1,177 @@
+name: Import verified portfolio assets
+on:
+  push:
+    branches: [import-portfolio]
+    paths: ['.github/workflows/import-portfolio.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'jingkai-zhou/jingkai-zhou.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check initial state
+        run: test "$(git rev-parse HEAD)" = "64c600af643bd65b23e7d0c82ea7d272754e0301"
+      - name: Fetch the existing public media and styles with SHA-256 verification
+        shell: python
+        run: |
+          import hashlib, subprocess, pathlib, concurrent.futures
+          source = "https://jingkai-zhou.zzzzkkkk.chatgpt.site/"
+          manifest = """
+          d9c5dbbd057c49713ae00647b200da8dc0db8425e17bf3b0557a446baa385406  collection.js
+          e8be1b87bae667a975ba986a3ca8d03ce159431c8534eda09d64435b357fb38e  images/chapel.webp
+          88c9c539cb642f05500e1ea5601c2fca7ba005726b12f452eb39c017ff1ab371  images/coast.webp
+          93f0cf11e6d50e88b51c0288a8b09954cdb906cba28f5a38f2a3c17f491d92bf  images/dive.mp4
+          07ca9604594f4dd96932b55b51b4c8319a4556dc4b94e48adb27a0a2b84ef10f  images/dusk.webp
+          2958385410d90ea90a7d6322806908a764d2c194085db9c771129d7e47f2cdea  images/fluke.webp
+          16d78928e67b607cdd572fe05d7d577d17b2ddf0da2003497b9cb39fabd97edf  images/gull.webp
+          3c80161a011df8ae87a17be33d31c208bc53c194370a3a34f21a8514c82f9a9f  images/kaikoura-mid.webp
+          64d1fced3242311a710d1a44acac48f06a12962ceacd9ecdf4b7d5531f7ee74e  images/kaikoura.webp
+          7cabf296208075ed1e5d3af44e81a8eacfaa0eb731ae3a93113a97cdc2340067  images/kea.webp
+          a10c0994031195bc7d785b934b533571ffb66522e23109bc85582bce756d52f8  images/lamp.webp
+          b951d75b3c3400ca32d404f23bcfd94e980fc7e2a7ce09226bad33750348ba7c  images/limestone.webp
+          284c5c5c145b06d45da5863d43b03f42e50ba7198741d426c3288ba0c063346d  images/queenstown.webp
+          f2123d33ca17d1d6c0ec5d08be9488c75ed59cf8844238dc4e09fb56190d7106  images/seal.webp
+          3d27253565a8945510df817400c3d02ba2ca5acc786f93882612fd1efd00ba69  images/valley.webp
+          d4aa02619b198fba55f34236806cfde4bc5a4822f45d44772336be673e473c0c  images/waterfall.webp
+          b592f7c7df9f4eadac9f197998ff5e7191551b18687200d13f8727c3695c2ebb  images/willows.webp
+          86e14b9550888e5b046021730d76d728e99463275188d13f199718264c39386a  images/wind.webp
+          e50e29ba48127136f48ae5992b743a23b804f073ce11616577262a03a0ad33f5  live/29-sm.webp
+          57102b58c99832a3140e98eb94a848a48ced8c07fad12024d54cd1cde3d4cfe9  live/29.mp4
+          df1569e9d96229e5b47bed129b7225920a4a2a238f78f41a83d4a3d5167be5cd  live/29.webp
+          cadba9792c726d886684423aafbd542add2c7c7f736abda9d41cf08c018029f4  live/42-sm.webp
+          528527f2c80866eaab056aec37895361c02e360bfa71be27c7551de2f4bcaf94  live/42.mp4
+          396178e54096a9389c03ae858077e480076569c938816e05b9023e1f32f016ea  live/42.webp
+          bf5bd6cfb4cf06af776dfe4ed05b4f367a55dbe0341c534fc3617c66be275535  live/48-sm.webp
+          54b166b379e6ff8cf31a289330f7e15bcee3a9ca331493abc480a047bafcce0c  live/48.mp4
+          d331ea7f5d87530e0c554ab0e852bd48ef86f33f6de4463b8835e1c3bebb5d81  live/48.webp
+          d48eed3f49694f26ba2d8d2372c2a4fa9871daeba87a62a0a4b2889858b8afa1  live/a03-sm.webp
+          29cd59ca1aff4a1ae654480549ac81a29379c776b51be82bb4f654fd0db0f564  live/a03.mp4
+          8006faf913c3dbbcf297086578e5a083abc37b0d9b383ff06bc56a0a4d439466  live/a03.webp
+          0b50c76fab32176d75ddca89f1230f06ed920a3136b94340663c8b24de7c1fe5  live/b03-sm.webp
+          a7dc3638465147152cf35ad2b7fc1f3854ec3a7e483ba99755d7f0569d6a8bba  live/b03.mp4
+          b8cde8eb9f2f19c8115042fba8d50f0cedb0e0aee2e5aa4a4ac8881e3b3a50ad  live/b03.webp
+          5954addeaf8a9e2aa33de7d2c85823e4f869a973978122b9f2dd155572a5aacb  live/b09-sm.webp
+          8c61a57269bdd7905540e34fec96c70daec7c8217a0e734d67ece07410173ccb  live/b09.mp4
+          c9fa3d7bbb62dd01f508144fad298aaedd0cf8d1f6d24ecc1f87446d9d6c86b3  live/b09.webp
+          b2e86d960ea82cd30c506cdf9fc047c7660f36d2e59ac32fed3f0d042bc53dba  live/s03-sm.webp
+          183563143a7350ef14826621194001a13bda2a0b5eba606b374b3b63b5c8d3a2  live/s03.mp4
+          03c72030b9326218e8754fa5083f309c4a6754ad50bd964c942a3eb313328596  live/s03.webp
+          c653266cd4c2a8d9081e8c27cf9747ffe20329ce6694fb87d15ee6cef9d0ba73  live/s18-sm.webp
+          36971ab7724853e8c1f5e9863c51315d1027909bb8040447cccf78f21528cf97  live/s18.mp4
+          90dc5fa6d37210236c827d4c637cabc67fe71bae0ced1dbe6190ec97aab680be  live/s18.webp
+          8d4f33df0c582da147c7f2a2ea43055c71ad4b438590b24b0beb7160109159a0  mark.svg
+          d4cb6e2358b95a103df16a39df10ac59e85562c421d7937c422d149e63e4f434  prints/006.webp
+          98a1dacd044756644aea9c11f7c93a381792e73dd299bfd69834bd8a87a1f0c3  prints/012.webp
+          74162a949afa6e2649ee3e6f29e840657183ca42d1e8e234ece1c3c35d4db953  prints/015.webp
+          86ea32d26079fe53914514f14399e8376d96ec6f1c62761d655f5545bd8993cc  prints/024.webp
+          2ca9009701e261f2de51e8cb08cedf9515306ce666077da56e6bb460fc409fca  prints/027.webp
+          d3c239b05012ae5318e96b53210100c8e65d79865c71ecefa9bb5ab3cc6e4f8a  prints/028.webp
+          b9e32ad53bc06b5394d9ef4f55ba2a91b8ebe3a2ab214e1cd904602f1d838cbd  prints/032.webp
+          2c13ce7f12ec4a72c165127e55789da3c464b31e7678802202d164ffeb6e2581  prints/039.webp
+          d9bda509ec6f6bdfac968224cb8000f75651f7e2b3cda8b92235b0c06669ab6c  prints/044.webp
+          ad4a4f3639609bc77701b6fc78963e65831c5f8ce148556a9edda91807bf7fc0  prints/048.webp
+          a7431b8c9ffa8b85b9a6042a4b42b90b4f267602a1db7392d2e03d51164f9a73  prints/056.webp
+          1e2982586dcf641c2e7bc414cff562f39b4a8157303919d57b4619f7d885a995  prints/059.webp
+          67f6456bb0f15dde7ddeb8b8c20c86a86ec3f4ebb0dd2c9afb04ae79b8defa07  prints/062.webp
+          fd8fc23d1771b723986689b63e6da78adf7d383641838770ac2b2997d4c2e6bf  prints/067.webp
+          4e5cbe55defc8ad43a7aa1ef90dcc852cc584babf6bc99d3e4bfcd3622b986b2  prints/069.webp
+          2652b18d92e95801b3332d21e9ac2869851cfa8ed399a275fe861cc515885f64  prints/071.webp
+          e072d402917865c0538a6631b28c4e6edaf0d954509c63d251abb27a0b65ca23  prints/072.webp
+          4504d30aecda992592af1ec8787d18ce0fc5f6f0a357d28aedac6b770cce75e7  prints/074.webp
+          0d14c705298e30b1c1dc2c11e0f70db2d960cabab8969a89911380a1af87c840  prints/076.webp
+          a721caf58313c882e8089fd60372260eac8932fc21c9cb2da7213098be886ce5  prints/079.webp
+          5eb14f47a7100370a135175ec2f62d98c1e3b83ee0b3a1c79ed49fff085f023f  prints/083.webp
+          bfe356016429642f3e3fa1171dd937a7754d284f0f1f82e4d85eb388a9ab3cb5  prints/086.webp
+          e6663b6952f65de1464642c0fdd85c4002f1253552c8e6c3ebd2a4d18dc53e08  prints/089.webp
+          59e36fc95dcc336058afd82e31b0d47ad0cd3f1184b31a0bb14cefceaa8504cc  prints/092.webp
+          db4e0f69fa2373cf7a56489a6c6687fe83364f5bb0364226cfd430ad93421900  prints/094.webp
+          0eb5d0782eefaa4d979b4b06976a2a50270397432240e32f855f491ad51ace01  prints/096.webp
+          994584ff3cad4a6bf866da34e46a769338f721f4be1a77a37e88028e63214e5b  prints/103.webp
+          3ff040c4c0faf30640dfb29bb5b0b7a3ecd7a6c1b35cf864e6bf1a99019840ae  prints/106.webp
+          84c9bc65be9f42ff89506ffb629d7262fcc8479399c5cd8e477d370ce9854b0f  prints/107.webp
+          e40041293ce62d2421a77077f8914392cd8efc5389707bc18d253fe01449e41a  prints/111.webp
+          6751bcacb8928210baf10a05b4c095c4ef5a0ccdf2e33331badc550c23a669b5  prints/120.webp
+          057761d275cfaa9dc2eaa283c5f4c31bbc07249666baae12bd4011065cd87afa  prints/122.webp
+          f19a3b9f945608cf443e262e37c67b6402de32874d61190510683179024bb7dc  prints/123.webp
+          4ff36b2cf908f66e1b6558ecf639502fd413324ddf0a50084409fb4f29d0e0e2  prints/127.webp
+          12231e399f3cd50c276eab93e13435df1a3e03669b4fc3c41048d44d19c359f9  prints/128.webp
+          0aac12aadbc4f0739aff3a45e9f0b01a16bc88b1953054cf473a4a8d6163c325  prints/129.webp
+          5819647108c9f7497e41ab47e3a27e0f3e50a68623ffdcfbf11bf220e5dae210  site.js
+          a307ba4d97a43ba3642eb8b7aaf4aa59adf95ff64aadb2cb3d3d37646740008f  small/006.webp
+          8779d0800736a52243d82aff55653a899cf2c6c3efb254c58ad2de225d0b4c76  small/012.webp
+          5c2ba78bbab3ed47eefb18ccfbac45ddb14b7c15d80a43b73330dbf29c792267  small/015.webp
+          25197ad8c7946cadf2a68a3288991ea10ae76ff9de0f186317a71ce4b0bffb1f  small/024.webp
+          8b801e81f6040ce329f1c3bcec39e262c7fdfcb073e54547a3d6f97f25ccfa8c  small/027.webp
+          4a03ed1145a3869c818ee987ea21868f07afd7e3f00146096de3ff80bd8301ee  small/028.webp
+          af71ef10cefdaded3bc6c7997b2aa663406185937bcd3e2b90991b8caeb7d374  small/032.webp
+          02cfba40993d28ed54178d8c8fb806c6ae63f077d3747cb391a654b5df49179f  small/039.webp
+          5f07c0d21fbb74b0056149fd1431b306ef63f732ff0764891bd124978ff3b918  small/044.webp
+          5b57dccbdd3e9b957bb59628b73836f9457e1aad3564db4c609896bbd9986a52  small/048.webp
+          51c59b997146ee0a0446e19e5a1f98ee05c5b703aabe7d2add5fc4f96018fd22  small/056.webp
+          be5e8c01e53337137de53eec1b036504c246b023c9ee7a4cef848289c7b0846b  small/059.webp
+          4af2265d3b5f9a4473c97341b720de0bb656db15ac11bd3c8565ce8fbea25e71  small/062.webp
+          17d6adb27cb36102541ef1d8fab3822a54c25cb7493fe90347318795118ab636  small/067.webp
+          9420d06d1ca9b3bc1b4d98bf2460d834bde34c417a6cdf6c8d3c4f3a5e5e4a79  small/069.webp
+          d33babd8615e6b9fd990f75b9ddcedb240cc16b42ba7cc783451a0e91466e53a  small/071.webp
+          19c73b1bd73072d81ccb59b06b53b882f07550d54629a725cf12dd2b4984bdfa  small/072.webp
+          2c1be1baa8b10006f9ff5017ee468cf86db7cef6d477326b3bd781a3932bc8e6  small/074.webp
+          644cb0d3d03205382013cc8cf8fc5714effcf617f73a51a70b964fd428e5e0ef  small/076.webp
+          55c438b19764d2c85bc4ece89f0b4a8b81ecae75418ddebb4e5606feb8987eee  small/079.webp
+          3c93eba1267782bd9d25139863117a0c1e3d043985b0ce135a093b932130f2ee  small/083.webp
+          9b217ad239f382cb2d84cbbf1231bf61dea19dc6ed06e76cde7f86cb2b3826d1  small/086.webp
+          ec686035ee76935a39d5f84ec0add24f0cbac74174b8453c887e1a60ae42073c  small/089.webp
+          32116ff552d7beff5f705d22b7fdd156d08f197b839bf967cbeb0e1b6112d2ac  small/092.webp
+          b91e6a4a85c83ba408146c17510721f2a3a091c5faaf7bfe34922304fc514cf7  small/094.webp
+          61c76802ff79d835636b5ff2309a9e92bead9c706ec610365dc3dcb4dc3ece5b  small/096.webp
+          755c8ed55b67e2a753930b90a20c071247058d3611a20a8643868a697bf12557  small/103.webp
+          f3f997f5782f104695cf21e1c321adae2c173503020b01ea0c72fbace4b7ce7e  small/106.webp
+          6113baf513d52b6e40c5463e80d996130be8b48e4eee6cb993cb5d6ec6eaf004  small/107.webp
+          be6fd8c5608d919769573e10c27474ebb59bbd23e977b64caaedd762402488a2  small/111.webp
+          66fbdaf732cc50d0e074d05fcedebe6dd58f8ed49dafc15a14c80988fae77f1d  small/120.webp
+          fff616e0ffc5a807d0671e96be4f7bb9239f41789e7eac8dcd396739dd53d9da  small/122.webp
+          6d2103b2451b0e6d0409dc03163cf0800e27d4c4707b180674dd0a676c624c8b  small/123.webp
+          05d070db204207a0b0ccae357c055e1d2efeb8c7260e60269ab582f11b0da272  small/127.webp
+          6cc2bc5b422ee190126f08e9cebaec20d1db2e48a99a0c0d7c95bd9c8c0d7514  small/128.webp
+          73a60c8b13809e2631f659168228526ba85c3d82e6446a600aa1e3503fc4fb3c  small/129.webp
+          9f2e2589d8a97100798355168cb6f8064b6c1ae494d63016da2a58236a316aa5  small/chapel.webp
+          667568a9e75f88ef0c948dd7e52c35c1d815e911ab018d216aed87c926614045  small/coast.webp
+          1aeb5c34911d6f1ca6a591b9dd3844a8854c11a15ac08055d60ba23e8f609e04  small/dusk.webp
+          d143f950d09ea3bb871905e9a28f31d49c5234ad047ed8b73555e9fcc8b58bb5  small/fluke.webp
+          4dad275adb8e6708bf4ca02ddf2bd0eda204a43439629ad31c442aa8be6caebd  small/gull.webp
+          3a243afba6c9f0054503c5f020582932e7cd0f03f76307381c3814143f31ab88  small/kea.webp
+          1dac44f8d43d368338e76492a2c17aa7758017c3b322977d447d282228c0c329  small/lamp.webp
+          8df3571459206b430e5c151feb0434aa7c1badd3398db7dd590de5a05704257b  small/limestone.webp
+          75469aa889d0472b70ad65665fe16e612e2a0d3580fb64f778fbdcdec20bdf4c  small/queenstown.webp
+          32636d42f6456cdda8b01baf492a0f0d4869b9ddec3208b6b2076727def6d1cc  small/seal.webp
+          5ad8bb89ae0a5557a76d953dc4a9223a12f1080b9d3b172188acccd50243ca8d  small/valley.webp
+          7702235afda04cbcedf38f9229063124f39c14ae35a7e022c8231d90b0a2b1e2  small/waterfall.webp
+          4f65cb1b0af059397845d096aea6f5b5040e69159f75e9da5d5e015eefa04bbc  small/willows.webp
+          cc7e6a09c208ada43a0570c21400660e601a877db7d6d974a4efba727c52de77  small/wind.webp
+          73c1a593fb7d5587cc90d1a97db8875bf79c6c965165f1ac84538e0d497988dd  style.css
+          """
+          def copy_file(entry):
+              expected, name = entry.split()
+              path = pathlib.Path(name)
+              assert not path.is_absolute() and '..' not in path.parts and not path.exists()
+              path.parent.mkdir(exist_ok=True)
+              raw = subprocess.check_output(["curl", "--fail", "--silent", "--show-error", "--retry", "3", "--max-time", "45", "--max-filesize", "5000000", "--compressed", source + name])
+              if hashlib.sha256(raw).hexdigest() != expected:
+                  raise ValueError(f"{name} failed integrity check ({len(raw)} bytes)")
+              path.write_bytes(raw)
+              return name
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              files = list(pool.map(copy_file, manifest.strip().splitlines()))
+          assert len(files) == 131
+          subprocess.run(["git", "add", "--", *files], check=True)
+          print("Verified files:", len(files))
+      - name: Save the verified assets on the main branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Add verified photography, video and portfolio assets'
+          git push origin HEAD:main
